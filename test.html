@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双目MJPEG流测试页面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .info-box {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .info-box h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .url-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .url-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .url-item strong {
+            display: block;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .url-item code {
+            background: #e9ecef;
+            padding: 8px 12px;
+            border-radius: 4px;
+            display: block;
+            font-family: 'Courier New', monospace;
+            color: #495057;
+            font-size: 0.95em;
+            word-break: break-all;
+        }
+
+        .stream-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .stream-box {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stream-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .stream-box h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+            text-align: center;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .stream-box.left h2 {
+            border-bottom-color: #667eea;
+        }
+
+        .stream-box.right h2 {
+            border-bottom-color: #764ba2;
+        }
+
+        .stream-wrapper {
+            position: relative;
+            background: #f0f0f0;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stream-wrapper img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 8px;
+        }
+
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+
+        .status.loading {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            color: white;
+        }
+
+        .btn-refresh {
+            background: #667eea;
+        }
+
+        .btn-refresh:hover {
+            background: #5568d3;
+            transform: scale(1.05);
+        }
+
+        .btn-stop {
+            background: #dc3545;
+        }
+
+        .btn-stop:hover {
+            background: #c82333;
+            transform: scale(1.05);
+        }
+
+        .stats {
+            margin-top: 15px;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            font-size: 0.9em;
+            color: #495057;
+        }
+
+        @media (max-width: 768px) {
+            .stream-container {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .stream-box h2 {
+                font-size: 1.4em;
+            }
+        }
+
+        .timestamp {
+            text-align: center;
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 双目MJPEG视频流测试</h1>
+
+        <div class="info-box">
+            <h2>📡 流地址信息</h2>
+            <div class="url-info">
+                <div class="url-item">
+                    <strong>🔵 左眼流 (Left Eye)</strong>
+                    <code id="leftUrl">http://localhost:8080/left</code>
+                </div>
+                <div class="url-item">
+                    <strong>🔴 右眼流 (Right Eye)</strong>
+                    <code id="rightUrl">http://localhost:8080/right</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="stream-container">
+            <!-- 左眼流 -->
+            <div class="stream-box left">
+                <h2>🔵 左眼 (LEFT EYE)</h2>
+                <div class="stream-wrapper">
+                    <img id="leftStream" src="http://localhost:8080/left" alt="Left Eye Stream">
+                </div>
+                <div id="leftStatus" class="status loading">加载中...</div>
+                <div class="controls">
+                    <button class="btn btn-refresh" onclick="refreshLeft()">🔄 刷新</button>
+                    <button class="btn btn-stop" onclick="stopLeft()">⏹️ 停止</button>
+                </div>
+                <div class="stats">
+                    <div>状态: <span id="leftState">等待连接</span></div>
+                    <div class="timestamp">最后更新: <span id="leftTime">--:--:--</span></div>
+                </div>
+            </div>
+
+            <!-- 右眼流 -->
+            <div class="stream-box right">
+                <h2>🔴 右眼 (RIGHT EYE)</h2>
+                <div class="stream-wrapper">
+                    <img id="rightStream" src="http://localhost:8080/right" alt="Right Eye Stream">
+                </div>
+                <div id="rightStatus" class="status loading">加载中...</div>
+                <div class="controls">
+                    <button class="btn btn-refresh" onclick="refreshRight()">🔄 刷新</button>
+                    <button class="btn btn-stop" onclick="stopRight()">⏹️ 停止</button>
+                </div>
+                <div class="stats">
+                    <div>状态: <span id="rightState">等待连接</span></div>
+                    <div class="timestamp">最后更新: <span id="rightTime">--:--:--</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const leftImg = document.getElementById('leftStream');
+        const rightImg = document.getElementById('rightStream');
+        const leftStatus = document.getElementById('leftStatus');
+        const rightStatus = document.getElementById('rightStatus');
+        const leftState = document.getElementById('leftState');
+        const rightState = document.getElementById('rightState');
+        const leftTime = document.getElementById('leftTime');
+        const rightTime = document.getElementById('rightTime');
+
+        function updateTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN');
+            return timeStr;
+        }
+
+        // 左眼流事件
+        leftImg.onload = function() {
+            leftStatus.className = 'status active';
+            leftStatus.textContent = '✅ 流正常运行';
+            leftState.textContent = '🟢 在线';
+            leftTime.textContent = updateTime();
+        };
+
+        leftImg.onerror = function() {
+            leftStatus.className = 'status error';
+            leftStatus.textContent = '❌ 无法连接到左眼流';
+            leftState.textContent = '🔴 离线';
+            leftTime.textContent = updateTime();
+        };
+
+        // 右眼流事件
+        rightImg.onload = function() {
+            rightStatus.className = 'status active';
+            rightStatus.textContent = '✅ 流正常运行';
+            rightState.textContent = '🟢 在线';
+            rightTime.textContent = updateTime();
+        };
+
+        rightImg.onerror = function() {
+            rightStatus.className = 'status error';
+            rightStatus.textContent = '❌ 无法连接到右眼流';
+            rightState.textContent = '🔴 离线';
+            rightTime.textContent = updateTime();
+        };
+
+        // 控制函数
+        function refreshLeft() {
+            const timestamp = new Date().getTime();
+            leftImg.src = `http://localhost:8080/left?t=${timestamp}`;
+            leftStatus.className = 'status loading';
+            leftStatus.textContent = '⏳ 重新连接中...';
+            leftState.textContent = '🟡 连接中';
+        }
+
+        function stopLeft() {
+            leftImg.src = '';
+            leftStatus.className = 'status error';
+            leftStatus.textContent = '⏹️ 已停止';
+            leftState.textContent = '⚫ 已停止';
+            leftTime.textContent = updateTime();
+        }
+
+        function refreshRight() {
+            const timestamp = new Date().getTime();
+            rightImg.src = `http://localhost:8080/right?t=${timestamp}`;
+            rightStatus.className = 'status loading';
+            rightStatus.textContent = '⏳ 重新连接中...';
+            rightState.textContent = '🟡 连接中';
+        }
+
+        function stopRight() {
+            rightImg.src = '';
+            rightStatus.className = 'status error';
+            rightStatus.textContent = '⏹️ 已停止';
+            rightState.textContent = '⚫ 已停止';
+            rightTime.textContent = updateTime();
+        }
+
+        // 页面加载完成提示
+        window.onload = function() {
+            console.log('MJPEG双目流测试页面已加载');
+            console.log('左眼流: http://localhost:8080/left');
+            console.log('右眼流: http://localhost:8080/right');
+        };
+    </script>
+</body>
+</html>
